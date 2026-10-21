@@ -3,9 +3,9 @@
 Live ASCII art from your webcam, a video file or a screen share. Runs in the
 browser, nothing gets uploaded anywhere.
 
-Live version: https://thewhytewolf.github.io/ascii-cam/
+Live version: https://allthemalware.github.io/ascii-cam/
 
-It's the browser version of [ascii_tube](https://github.com/TheWhyteWolf/ascii_tube).
+It's the browser version of [ascii_tube](https://github.com/allthemalware/ascii_tube).
 
 ## Features
 
