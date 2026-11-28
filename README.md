@@ -1,11 +1,33 @@
 # ASCII Cam
 
-Live ASCII art from your webcam, a video file or a screen share. Runs in the
-browser, nothing gets uploaded anywhere.
+Live ASCII art from your webcam, a video file or a screen share. Works in the
+browser, or as a desktop app you can use as your camera in Discord.
 
-Live version: https://allthemalware.github.io/ascii-cam/
+## Getting started
 
-It's the browser version of [ascii_tube](https://github.com/allthemalware/ascii_tube).
+### Just try it
+
+Open https://allthemalware.github.io/ascii-cam/, click **Start camera** and
+allow camera access.
+
+### Use it as your Discord camera (Arch Linux)
+
+1. Open a terminal and run:
+
+       sudo pacman -S --needed git base-devel linux-headers
+       git clone https://github.com/allthemalware/ascii-cam
+       cd ascii-cam/packaging/arch
+       makepkg -si
+
+   On the zen or lts kernel, use `linux-zen-headers` or `linux-lts-headers`
+   instead of `linux-headers`.
+2. Open **ASCII Cam** from your app menu.
+3. Click **Create device** and enter your password. You need to do this once
+   after every reboot.
+4. In Discord go to **Settings > Voice & Video** and pick **ASCII Cam** as the
+   camera.
+
+Keep ASCII Cam open while you're in the call. Minimised is fine.
 
 ## Features
 
@@ -20,12 +42,15 @@ It's the browser version of [ascii_tube](https://github.com/allthemalware/ascii_
   everything at once
 - save a PNG, copy the frame as text, or record up to 30s (mp4 if the browser
   can, webm otherwise)
-- settings are kept in localStorage
+- settings are kept in localStorage, nothing gets uploaded
 
 Curvature, aberration and flicker only apply to the preview. The other effects
-are drawn into the canvas, so they show up in snapshots and recordings.
+are drawn into the canvas, so they show up in snapshots, recordings and the
+virtual camera.
 
-## Running it locally
+It's the browser version of [ascii_tube](https://github.com/allthemalware/ascii_tube).
+
+## Running the web version locally
 
 The camera needs https or localhost, and ES modules won't load from file://, so
 serve the folder with anything:
@@ -34,40 +59,19 @@ serve the folder with anything:
 
 then open http://localhost:8000.
 
-## Desktop app (use it as your camera in Discord)
+## Desktop app details
 
-`desktop/` wraps the same page in Electron and writes the output to a
-v4l2loopback device, so it shows up as a normal webcam called "ASCII Cam" in
-Discord, OBS, browsers and so on. Linux only.
+`desktop/` wraps the same page in Electron and pipes the output through ffmpeg
+into a v4l2loopback device, so it shows up as a normal webcam called "ASCII
+Cam" in Discord, OBS, browsers and so on. Linux only. The package pulls in
+electron43, ffmpeg and v4l2loopback-dkms.
 
-### Install (Arch)
-
-    cd packaging/arch
-    makepkg -si
-
-This pulls in electron43, ffmpeg and v4l2loopback-dkms. dkms needs the headers
-for your kernel (`linux-headers`, `linux-zen-headers`, ...). After that, start
-ASCII Cam from your app launcher or run `ascii-cam`.
-
-Or run it straight from the repo:
+Run it from the repo without installing:
 
     sudo pacman -S --needed electron43 ffmpeg v4l2loopback-dkms
     electron43 desktop
 
-### Using it with Discord
-
-1. Open ASCII Cam. It starts your webcam and the virtual camera output on its
-   own.
-2. After a reboot the loopback device doesn't exist yet. Click "Create device"
-   and enter your password (it runs `modprobe v4l2loopback` through pkexec).
-3. In Discord go to Settings > Voice & Video and pick "ASCII Cam" as the
-   camera.
-
-Leave ASCII Cam running during the call (minimised is fine). Discord only
-sees the camera while the app is sending frames. Curvature, aberration and
-flicker aren't part of the output, same as recordings.
-
-To have the device created at boot instead of clicking the button each time:
+Create the device at boot instead of clicking **Create device** each time:
 
     echo v4l2loopback | sudo tee /etc/modules-load.d/v4l2loopback.conf
     echo 'options v4l2loopback devices=1 video_nr=10 card_label="ASCII Cam" exclusive_caps=1' \
