@@ -1,0 +1,38 @@
+pkgname=ascii-cam-git
+_pkgname=ascii-cam
+_electron=electron43
+pkgver=r4
+pkgrel=1
+pkgdesc='Webcam to ASCII art, with a v4l2loopback virtual camera for Discord etc.'
+arch=('any')
+url='https://github.com/allthemalware/ascii-cam'
+license=('GPL-3.0-or-later')
+depends=("$_electron" 'ffmpeg' 'v4l2loopback-dkms' 'polkit')
+makedepends=('git')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+package() {
+  cd "$_pkgname"
+  local dest="$pkgdir/usr/lib/$_pkgname"
+
+  install -dm755 "$dest"
+  cp -r --no-preserve=ownership index.html css js "$dest/"
+  install -Dm644 -t "$dest/desktop" desktop/{main.js,preload.js,vcam.js,package.json}
+
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/$_pkgname" <<EOF
+#!/bin/sh
+exec $_electron /usr/lib/$_pkgname/desktop "\$@"
+EOF
+
+  install -Dm644 desktop/ascii-cam.desktop "$pkgdir/usr/share/applications/$_pkgname.desktop"
+  install -Dm644 desktop/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_pkgname.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

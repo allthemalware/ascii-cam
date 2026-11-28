@@ -21,6 +21,8 @@ export function defaultSettings() {
     mirror: true,          // horizontal flip (mirror-like webcam default)
     fit: 'cover',          // 'cover' | 'contain'
     fps: 30,
+    cameraId: '',          // '' = default camera
+    vcamSize: '1280x720',  // desktop app only
     crt: { ...DEFAULT_CRT },
   };
 }

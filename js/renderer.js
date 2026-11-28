@@ -87,12 +87,23 @@ export class AsciiRenderer {
     return this.cellW / dpr;
   }
 
-  /** Recompute grid + backing store for a CSS pixel container size. */
-  layout(cssW, cssH) {
-    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  /**
+   * Recompute grid + backing store for a CSS pixel container size. `fixed`
+   * ({width, height}) pins the canvas to an exact pixel size instead (virtual
+   * camera output); effects are then scaled as if it were ~960 css px wide.
+   */
+  layout(cssW, cssH, fixed) {
+    let dpr, W, H;
+    if (fixed) {
+      W = fixed.width;
+      H = fixed.height;
+      dpr = W / 960;
+    } else {
+      dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      W = Math.max(1, Math.round(cssW * dpr));
+      H = Math.max(1, Math.round(cssH * dpr));
+    }
     this._dpr = dpr;
-    const W = Math.max(1, Math.round(cssW * dpr));
-    const H = Math.max(1, Math.round(cssH * dpr));
     this.canvas.width = W;
     this.canvas.height = H;
 

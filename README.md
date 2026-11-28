@@ -33,3 +33,51 @@ serve the folder with anything:
     python3 -m http.server 8000
 
 then open http://localhost:8000.
+
+## Desktop app (use it as your camera in Discord)
+
+`desktop/` wraps the same page in Electron and writes the output to a
+v4l2loopback device, so it shows up as a normal webcam called "ASCII Cam" in
+Discord, OBS, browsers and so on. Linux only.
+
+### Install (Arch)
+
+    cd packaging/arch
+    makepkg -si
+
+This pulls in electron43, ffmpeg and v4l2loopback-dkms. dkms needs the headers
+for your kernel (`linux-headers`, `linux-zen-headers`, ...). After that, start
+ASCII Cam from your app launcher or run `ascii-cam`.
+
+Or run it straight from the repo:
+
+    sudo pacman -S --needed electron43 ffmpeg v4l2loopback-dkms
+    electron43 desktop
+
+### Using it with Discord
+
+1. Open ASCII Cam. It starts your webcam and the virtual camera output on its
+   own.
+2. After a reboot the loopback device doesn't exist yet. Click "Create device"
+   and enter your password (it runs `modprobe v4l2loopback` through pkexec).
+3. In Discord go to Settings > Voice & Video and pick "ASCII Cam" as the
+   camera.
+
+Leave ASCII Cam running during the call (minimised is fine). Discord only
+sees the camera while the app is sending frames. Curvature, aberration and
+flicker aren't part of the output, same as recordings.
+
+To have the device created at boot instead of clicking the button each time:
+
+    echo v4l2loopback | sudo tee /etc/modules-load.d/v4l2loopback.conf
+    echo 'options v4l2loopback devices=1 video_nr=10 card_label="ASCII Cam" exclusive_caps=1' \
+      | sudo tee /etc/modprobe.d/v4l2loopback.conf
+
+### If Discord doesn't list it
+
+- Check that the Virtual camera section says "sending to /dev/videoN", then
+  reopen Discord's Voice & Video settings.
+- Flatpak Discord needs device access:
+  `flatpak override --user --device=all com.discordapp.Discord`
+- With more than one loopback device you can pick one with
+  `ASCII_CAM_DEVICE=/dev/video10 ascii-cam`.

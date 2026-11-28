@@ -26,6 +26,9 @@ const recorder = new Recorder({ maxMs: 30000, bitsPerSecond: 2_000_000 });
 let flickerAmp = 0;
 const saveDebounced = debounce(() => saveSettings(settings), 300);
 
+// set by desktop/preload.js when running as the desktop app
+const desktop = window.asciiCamDesktop || null;
+
 // ------------------------------------------------------------------ helpers
 
 // custom colours if set, otherwise the palette's
@@ -70,7 +73,7 @@ function applyRendererConfig() {
 function applyLayout() {
   const w = screen.clientWidth || 640;
   const h = screen.clientHeight || 480;
-  renderer.layout(w, h);
+  renderer.layout(w, h, desktop ? vcamSize() : undefined);
   screen.style.setProperty('--cell-size', renderer.cellCssSize.toFixed(2) + 'px');
 }
 
@@ -233,6 +236,11 @@ function wireEvents() {
     setStatus('stopped');
   });
   sources.onended = () => setStatus('stopped');
+  $('cameraSelect').addEventListener('change', (e) => {
+    settings.cameraId = e.target.value;
+    saveDebounced();
+    if (sources.kind === 'webcam') startSource('webcam');
+  });
 
   // --- capture ---
   $('btnSnapshot').addEventListener('click', () => {
@@ -290,16 +298,47 @@ function bindRange(id, setter, scale = 1, pct = false, relayout = false) {
 async function startSource(kind, file) {
   try {
     setStatus('starting ' + kind + '…');
-    if (kind === 'webcam') { settings.mirror = true; await sources.webcam(); }
+    if (kind === 'webcam') {
+      settings.mirror = true;
+      await sources.webcam({ deviceId: await pickCamera() });
+      const track = sources.stream && sources.stream.getVideoTracks()[0];
+      if (track && track.getSettings().deviceId) settings.cameraId = track.getSettings().deviceId;
+      refreshCameras();
+    }
     else if (kind === 'screen') { settings.mirror = false; await sources.screen(); }
     else if (kind === 'file') { settings.mirror = false; await sources.file(file); }
     $('mirror').checked = settings.mirror;
     applyRendererConfig();
+    saveDebounced();
     setStatus(kind + ' running');
   } catch (err) {
     console.error(err);
     setStatus('⚠ ' + friendlyError(err, kind));
   }
+}
+
+// Video inputs, minus our own virtual camera. Labels/ids are empty until the
+// browser has been given camera permission once.
+async function refreshCameras() {
+  let cams = [];
+  try {
+    cams = (await navigator.mediaDevices.enumerateDevices())
+      .filter((d) => d.kind === 'videoinput' && d.deviceId && !isOwnOutput(d.label));
+  } catch (_) { /* no mediaDevices */ }
+  fillSelect($('cameraSelect'), cams.map((d, i) => [d.deviceId, d.label || 'Camera ' + (i + 1)]), settings.cameraId);
+  $('cameraField').hidden = cams.length < 2;
+  return cams;
+}
+
+async function pickCamera() {
+  const cams = await refreshCameras();
+  if (cams.some((c) => c.deviceId === settings.cameraId)) return settings.cameraId;
+  if (desktop) {
+    // never leave it to the default here, that could be our own output
+    if (!cams.length) throw Object.assign(new Error('no camera found'), { name: 'NotFoundError' });
+    return cams[0].deviceId;
+  }
+  return undefined;
 }
 
 function friendlyError(err, kind) {
@@ -327,24 +366,112 @@ function stamp() {
 
 // ------------------------------------------------------------------ loop
 
-let last = 0;
-function loop(now) {
-  requestAnimationFrame(loop);
-  const interval = 1000 / Math.max(1, settings.fps);
-  if (now - last < interval) return;
-  last = now;
-
+function drawFrame() {
   if (sources.active && video.readyState >= 2 && video.videoWidth) {
     renderer.render(video);
   } else {
     renderer.renderIdle(sources.active ? 'connecting…' : 'press  ▸ start camera');
   }
   tickFlicker(screen, flickerAmp);
+  if (vcam.running) pushFrame();
+}
+
+let last = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const interval = 1000 / Math.max(1, settings.fps);
+  if (now - last < interval) return;
+  last = now;
+  drawFrame();
+}
+
+// The desktop app uses a timer instead: rAF stops while the window is
+// minimised, but the virtual camera still needs frames.
+function timerLoop() {
+  const start = performance.now();
+  drawFrame();
+  const interval = 1000 / Math.max(1, settings.fps);
+  setTimeout(timerLoop, Math.max(1, interval - (performance.now() - start)));
+}
+
+// ------------------------------------------------------------------ desktop app
+
+const vcam = { running: false, devices: [] };
+
+function vcamSize() {
+  const [width, height] = String(settings.vcamSize).split('x').map(Number);
+  return width && height ? { width, height } : { width: 1280, height: 720 };
+}
+
+function isOwnOutput(label) {
+  return !!label && vcam.devices.some((d) => d.name && label.includes(d.name));
+}
+
+function setVcamStatus(text) { $('vcamStatus').textContent = text; }
+
+function showVcamState(state) {
+  vcam.running = !!(state && state.running);
+  $('btnVcam').textContent = vcam.running ? 'Stop output' : 'Start output';
+  if (vcam.running) setVcamStatus('sending to ' + state.device);
+  else if (state && state.error) setVcamStatus('⚠ ' + state.error);
+  else setVcamStatus(vcam.devices.length ? 'stopped' : 'no v4l2loopback device yet');
+}
+
+async function refreshVcamInfo() {
+  const info = await desktop.info();
+  vcam.devices = info.devices;
+  $('btnVcamSetup').hidden = info.devices.length > 0;
+  if (!info.ffmpeg) setVcamStatus('⚠ ffmpeg not found');
+  else showVcamState(info);
+  return info;
+}
+
+async function startVcam() {
+  applyLayout();
+  const res = await desktop.start({ ...vcamSize(), fps: settings.fps }).catch((err) => ({ error: err.message }));
+  if (!res || !res.ok) showVcamState({ running: false, error: (res && res.error) || 'could not start' });
+}
+
+// the preload reads the canvas itself and skips the frame if the size is off
+function pushFrame() {
+  const { width, height } = vcamSize();
+  desktop.pushFrame(width, height);
+}
+
+async function initDesktop() {
+  $('vcamSection').hidden = false;
+  fillSelect($('vcamSize'), [['1280x720', '1280x720'], ['960x540', '960x540'], ['640x360', '640x360']], settings.vcamSize);
+  desktop.onState(showVcamState);
+
+  $('btnVcam').addEventListener('click', () => {
+    if (vcam.running) desktop.stop();
+    else startVcam();
+  });
+  $('btnVcamSetup').addEventListener('click', async () => {
+    setVcamStatus('waiting for password…');
+    const res = await desktop.setup();
+    if (!res.ok) { setVcamStatus('⚠ ' + res.error); return; }
+    const info = await refreshVcamInfo();
+    if (info.devices.length && info.ffmpeg) startVcam();
+  });
+  $('vcamSize').addEventListener('change', (e) => {
+    settings.vcamSize = e.target.value;
+    saveDebounced();
+    applyLayout();
+    if (vcam.running) startVcam();
+  });
+
+  // Start the real camera before the output. With exclusive_caps=1 the
+  // loopback device only shows up as a camera once something writes to it.
+  const info = await refreshVcamInfo();
+  await startSource('webcam');
+  if (info.devices.length && info.ffmpeg) await startVcam();
 }
 
 // ------------------------------------------------------------------ boot
 
 function boot() {
+  if (desktop) document.body.classList.add('desktop');
   buildControls();
   wireEvents();
   syncUI();
@@ -354,7 +481,12 @@ function boot() {
   }
   if (!window.isSecureContext) setStatus('note: camera needs HTTPS or localhost');
   else setStatus('ready');
-  requestAnimationFrame(loop);
+  if (desktop) {
+    timerLoop();
+    initDesktop().catch((err) => { console.error(err); setVcamStatus('⚠ ' + err.message); });
+  } else {
+    requestAnimationFrame(loop);
+  }
 }
 
 boot();

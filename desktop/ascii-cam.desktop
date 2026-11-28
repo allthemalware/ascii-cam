@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ASCII Cam
+Comment=Webcam to ASCII art, usable as a camera in other apps
+Exec=ascii-cam
+Icon=ascii-cam
+Terminal=false
+Categories=AudioVideo;Video;
+StartupWMClass=ascii-cam

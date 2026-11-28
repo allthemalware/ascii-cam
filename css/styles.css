@@ -253,5 +253,9 @@ button.mini { padding: 4px 9px; align-self: flex-end; }
   .topbar .tagline { display: none; }
 }
 
+/* desktop app: canvas is pinned to the virtual camera size (16:9) */
+body.desktop .crt-screen { aspect-ratio: 16 / 9; max-width: none; }
+body.desktop #output { object-fit: contain; }
+
 /* source video, kept offscreen */
 #video { position: fixed; left: -9999px; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }

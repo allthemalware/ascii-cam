@@ -1,0 +1,9 @@
+{
+  "name": "ascii-cam",
+  "version": "0.1.0",
+  "description": "Webcam to ASCII art, with a virtual camera output",
+  "main": "main.js",
+  "desktopName": "ascii-cam.desktop",
+  "license": "GPL-3.0-or-later",
+  "private": true
+}

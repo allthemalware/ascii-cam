@@ -16,13 +16,13 @@ export class SourceManager {
     return this.kind !== null;
   }
 
-  /** Live webcam. facingMode 'user' (default) or 'environment'. */
-  async webcam(facingMode = 'user') {
+  /** Live webcam, either a specific deviceId or by facingMode ('user' by default). */
+  async webcam({ deviceId, facingMode = 'user' } = {}) {
     this._teardown();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
-      audio: false,
-    });
+    const video = { width: { ideal: 640 }, height: { ideal: 480 } };
+    if (deviceId) video.deviceId = { exact: deviceId };
+    else video.facingMode = facingMode;
+    const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     await this._attachStream(stream, 'webcam');
     return 'webcam';
   }

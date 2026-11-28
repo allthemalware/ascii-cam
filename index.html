@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ASCII Cam</title>
 <meta name="description" content="Live ASCII art from your webcam, a video file or a screen share.">
@@ -34,7 +35,25 @@
         <button id="btnStop">Stop</button>
       </div>
       <input type="file" id="fileInput" accept="video/*" hidden>
+      <label class="field" id="cameraField" hidden>
+        <span>Camera</span>
+        <select id="cameraSelect"></select>
+      </label>
       <p class="status" id="srcStatus">ready</p>
+    </section>
+
+    <section id="vcamSection" hidden>
+      <h2>Virtual camera</h2>
+      <label class="field">
+        <span>Output size</span>
+        <select id="vcamSize"></select>
+      </label>
+      <div class="btn-row">
+        <button id="btnVcam">Start output</button>
+        <button id="btnVcamSetup" hidden>Create device</button>
+      </div>
+      <p class="status" id="vcamStatus">checking…</p>
+      <p class="hint">Pick "ASCII Cam" as your camera in Discord. Curvature, aberration and flicker only show in the preview.</p>
     </section>
 
     <section>

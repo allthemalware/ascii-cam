@@ -2,3 +2,7 @@
 Thumbs.db
 *.log
 node_modules/
+
+# makepkg output
+packaging/arch/*
+!packaging/arch/PKGBUILD
